@@ -9,6 +9,10 @@ const PAUSE_BLOCAGE_MS = 15 * 60 * 1000;
 const MAX_OFFRES = 60;
 const PERIODES_JOURS = Object.freeze([1, 3, 7, 14, 21, 30]);
 const DISTANCES_MILES = Object.freeze([5, 10, 25, 50, 100]);
+// Filtres de la recherche publique : type de contrat (f_JT) et mode de travail (f_WT), plusieurs valeurs possibles.
+// « freelance » est le type « Contrat » de LinkedIn, qui couvre aussi le portage et les missions.
+const CONTRATS_LINKEDIN = Object.freeze({ cdi: "F", temps_partiel: "P", freelance: "C", interim: "T", stage: "I" });
+const MODES_TRAVAIL_LINKEDIN = Object.freeze({ sur_site: "1", teletravail: "2", hybride: "3" });
 const ID_OFFRE = /^\d{6,20}$/;
 
 class ErreurSource extends Error {
@@ -113,11 +117,15 @@ function creerSourceLinkedin({ fetchImpl = globalThis.fetch, horloge = Date.now,
   }
 
   // La page publique rend 60 offres au plus et renvoie vers la connexion au-delà : pas de pagination.
-  async function rechercher({ motsCles, lieu, jours = null, distance = null }) {
+  async function rechercher({ motsCles, lieu, jours = null, distance = null, contrats = [], modes = [] }) {
     const p = new URLSearchParams({ keywords: motsCles });
     if (lieu) p.set("location", lieu);
     if (jours) p.set("f_TPR", "r" + jours * 86400);
     if (distance && lieu) p.set("distance", String(distance));
+    const jt = [...new Set(contrats.map((c) => CONTRATS_LINKEDIN[c]).filter(Boolean))];
+    if (jt.length) p.set("f_JT", jt.join(","));
+    const wt = [...new Set(modes.map((m) => MODES_TRAVAIL_LINKEDIN[m]).filter(Boolean))];
+    if (wt.length) p.set("f_WT", wt.join(","));
     const html = await enFile(() => lire(`${BASE}/jobs/search?${p}`));
     let offres = lireCartes(html);
     if (!offres.length && !/jobs-search__results-list|no-results/i.test(html)) {
@@ -178,5 +186,5 @@ const sourceActive = (env = process.env) => ["1", "true", "oui"].includes(String
 
 module.exports = {
   creerSourceLinkedin, texteDeLOffre, sourceActive, urlOffre, employeurDepuisSecteurs, ErreurSource, lireCartes,
-  MAX_OFFRES, PERIODES_JOURS, DISTANCES_MILES,
+  MAX_OFFRES, PERIODES_JOURS, DISTANCES_MILES, CONTRATS_LINKEDIN, MODES_TRAVAIL_LINKEDIN,
 };

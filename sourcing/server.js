@@ -327,8 +327,17 @@ app.get("/api/linkedin/offres", async (req, res) => {
   if (jours !== null && !linkedin.PERIODES_JOURS.includes(jours)) return res.status(400).json({ error: "Période inconnue." });
   const distance = req.query.distance ? Number(req.query.distance) : null;
   if (distance !== null && !linkedin.DISTANCES_MILES.includes(distance)) return res.status(400).json({ error: "Distance inconnue." });
+  const liste = (v) => String(v || "").split(",").map((x) => x.trim()).filter(Boolean);
+  const contrats = liste(req.query.contrats);
+  if (contrats.some((c) => !(c in linkedin.CONTRATS_LINKEDIN))) {
+    return res.status(400).json({ error: `Type de contrat inconnu (${Object.keys(linkedin.CONTRATS_LINKEDIN).join(", ")}).` });
+  }
+  const modes = liste(req.query.modes);
+  if (modes.some((m) => !(m in linkedin.MODES_TRAVAIL_LINKEDIN))) {
+    return res.status(400).json({ error: `Mode de travail inconnu (${Object.keys(linkedin.MODES_TRAVAIL_LINKEDIN).join(", ")}).` });
+  }
   try {
-    const offres = await sourceLinkedin.rechercher({ motsCles, lieu, jours, distance });
+    const offres = await sourceLinkedin.rechercher({ motsCles, lieu, jours, distance, contrats, modes });
     const sub = proprietaire(req);
     const [deja, profils] = await Promise.all([db.idsParSources(sub, offres.map((o) => o.url)), db.listerProfils()]);
     res.json({
